@@ -128,3 +128,27 @@ pub fn load_records(path: &Path) -> Result<Vec<TxRecord>, AppError> {
     }
     Ok(records)
 }
+
+pub fn nonce_gaps(records: &[TxRecord], address: &str) -> Result<Vec<(u64, u64)>, AppError> {
+    let mut nonces: Vec<u64> = records
+        .iter()
+        .filter(|record| record.address.eq_ignore_ascii_case(address))
+        .map(|record| record.nonce)
+        .collect();
+    if nonces.is_empty() {
+        return Err(AppError::NoMatchingAddress(address.to_string()));
+    }
+    nonces.sort_unstable();
+    nonces.dedup();
+    let mut gaps = Vec::new();
+    for pair in nonces.windows(2) {
+        let previous = pair[0];
+        let next = pair[1];
+        if let Some(expected) = previous.checked_add(1) {
+            if next > expected {
+                gaps.push((expected, next - 1));
+            }
+        }
+    }
+    Ok(gaps)
+}
